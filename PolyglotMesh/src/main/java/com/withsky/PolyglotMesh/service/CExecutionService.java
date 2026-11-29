@@ -1,6 +1,5 @@
 package com.withsky.PolyglotMesh.service;
 
-
 import com.withsky.PolyglotMesh.dto.ExecutionResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -9,6 +8,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -17,17 +19,23 @@ public class CExecutionService {
 
     private final String dockerImage;
     private final long timeoutSeconds;
+    private final DockerProcessRunner dockerProcessRunner;
 
     public CExecutionService(
             @Value("${polyglot.c.docker-image:gcc:13}") String dockerImage,
-            @Value("${polyglot.c.timeout-seconds:10}") long timeoutSeconds) {
+            @Value("${polyglot.c.timeout-seconds:10}") long timeoutSeconds,
+            DockerProcessRunner dockerProcessRunner) {
+
         this.dockerImage = dockerImage;
         this.timeoutSeconds = timeoutSeconds;
+        this.dockerProcessRunner = dockerProcessRunner;
     }
 
     public ExecutionResponse execute(String code) {
+
         long start = System.currentTimeMillis();
         Path workspace = null;
+
         String containerName = "polyglot-c-" +
                 UUID.randomUUID().toString().substring(0, 8);
 
@@ -49,7 +57,7 @@ public class CExecutionService {
                             "&& /workspace/program " +
                             "> /workspace/output.txt 2>&1";
 
-            ProcessBuilder builder = new ProcessBuilder(
+            List<String> command = new ArrayList<>(List.of(
                     "docker", "run", "--rm",
                     "--name", containerName,
                     "--network=none",
@@ -66,26 +74,23 @@ public class CExecutionService {
                     "--entrypoint", "/bin/sh",
                     dockerImage,
                     "-c", script
-            );
+            ));
 
-            builder.redirectErrorStream(true);
-            builder.redirectOutput(outputFile.toFile());
-
-            Process process = builder.start();
+            Process process = dockerProcessRunner.start(command, outputFile);
 
             long timeoutMillis = TimeUnit.SECONDS.toMillis(timeoutSeconds);
 
             boolean completed = process.waitFor(
-                    timeoutMillis,
-                    TimeUnit.MILLISECONDS
-            );
+                    timeoutMillis, TimeUnit.MILLISECONDS);
 
             if (!completed) {
                 process.destroyForcibly();
 
-                new ProcessBuilder("docker", "kill", containerName)
-                        .start()
-                        .waitFor(3, TimeUnit.SECONDS);
+                try {
+                    dockerProcessRunner.killContainer(containerName);
+                } catch (IOException ignored) {
+                    // Container kill is best effort.
+                }
 
                 return new ExecutionResponse(
                         false,
@@ -114,22 +119,30 @@ public class CExecutionService {
 
         } catch (IOException e) {
             return new ExecutionResponse(
-                    false, "c", "",
+                    false,
+                    "c",
+                    "",
                     "C execution failed: " + e.getMessage(),
-                    System.currentTimeMillis() - start, false);
+                    System.currentTimeMillis() - start,
+                    false
+            );
 
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
 
             return new ExecutionResponse(
-                    false, "c", "",
+                    false,
+                    "c",
+                    "",
                     "C execution interrupted",
-                    System.currentTimeMillis() - start, true);
+                    System.currentTimeMillis() - start,
+                    true
+            );
 
         } finally {
             if (workspace != null) {
                 try (var files = Files.walk(workspace)) {
-                    files.sorted(java.util.Comparator.reverseOrder())
+                    files.sorted(Comparator.reverseOrder())
                             .forEach(path -> {
                                 try {
                                     Files.deleteIfExists(path);
