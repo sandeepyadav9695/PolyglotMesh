@@ -46,8 +46,20 @@ class PolyglotServiceTest {
 
         ExecutionResponse response = service.execute(request);
 
-        assertTrue(response.success());
-        assertTrue(response.output().contains("Hello from secure Python"));
+        assertTrue(
+                response.success(),
+                () -> "Python execution failed. Error: "
+                        + response.error()
+                        + " | Output: "
+                        + response.output()
+                        + " | Execution time: "
+                        + response.executionTimeMs()
+        );
+
+        assertTrue(
+                response.output().contains("Hello from secure Python"),
+                "Python output did not contain the expected message"
+        );
     }
 
     @Test
