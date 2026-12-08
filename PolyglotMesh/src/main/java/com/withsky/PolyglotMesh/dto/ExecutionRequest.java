@@ -8,15 +8,12 @@ public record ExecutionRequest(
 
         @NotBlank(message = "Language is required")
         @Pattern(
-                regexp = "(?i)python|javascript|js|java|c",
-                message = "Supported languages: C, Python, JavaScript and Java"
+                regexp = "(?i)python|javascript|js|java|c|ruby",
+                message = "Supported languages: C, Python, JavaScript, Java and Ruby"
         )
         String language,
 
         @NotBlank(message = "Code cannot be empty")
-        @Size(
-                max = 20000,
-                message = "Maximum code size is 20000 characters"
-        )
+        @Size(max = 20000, message = "Maximum code size is 20000 characters")
         String code
 ) {}
