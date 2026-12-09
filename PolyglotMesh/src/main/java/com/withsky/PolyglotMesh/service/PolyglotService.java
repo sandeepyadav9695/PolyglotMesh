@@ -7,10 +7,10 @@ import com.withsky.PolyglotMesh.dto.ExecutionResponse;
 
 import org.graalvm.polyglot.Context;
 import org.graalvm.polyglot.PolyglotException;
-
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -27,36 +27,87 @@ public class PolyglotService {
     private final SandboxConfig sandboxConfig;
     private final JavaExecutionService javaExecutionService;
     private final CExecutionService cExecutionService;
+    private final RubyExecutionService rubyExecutionService;
 
     public PolyglotService(
             SandboxConfig sandboxConfig,
             JavaExecutionService javaExecutionService,
-            CExecutionService cExecutionService) {
+            CExecutionService cExecutionService,
+            RubyExecutionService rubyExecutionService) {
 
         this.sandboxConfig = sandboxConfig;
         this.javaExecutionService = javaExecutionService;
         this.cExecutionService = cExecutionService;
+        this.rubyExecutionService = rubyExecutionService;
     }
 
-    public ExecutionResponse execute(ExecutionRequest request) {
+    public ExecutionResponse execute(ExecutionRequest request) throws IOException, InterruptedException {
 
         String language = request.language();
         String code = request.code();
 
+        // Java execution through Docker
         if ("java".equalsIgnoreCase(language)) {
             return javaExecutionService.execute(code);
         }
 
+        // C execution through Docker
         if ("c".equalsIgnoreCase(language)) {
             return cExecutionService.execute(code);
         }
+
+        // Ruby execution through Docker
+        if ("ruby".equalsIgnoreCase(language)) {
+
+            long startTime = System.nanoTime();
+
+            try {
+                String output = rubyExecutionService.execute(code);
+
+                boolean timedOut = output != null
+                        && output.contains("Execution timed out");
+
+                boolean success = !timedOut;
+
+                return new ExecutionResponse(
+                        success,
+                        language,
+                        success ? output : "",
+                        success ? "" : output,
+                        (System.nanoTime() - startTime) / 1_000_000,
+                        false
+                );
+
+            } catch (Exception ex) {
+
+                return new ExecutionResponse(
+                        false,
+                        language,
+                        "",
+                        ex.getMessage() != null
+                                ? ex.getMessage()
+                                : "Ruby execution failed",
+                        (System.nanoTime() - startTime) / 1_000_000,
+                        false
+                );
+            }
+        }
+
+        // Python and JavaScript execution through GraalVM
+        return executeWithGraalVM(language, code);
+    }
+
+    private ExecutionResponse executeWithGraalVM(
+            String language,
+            String code) {
 
         long startTime = System.nanoTime();
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         ByteArrayOutputStream error = new ByteArrayOutputStream();
 
-        ExecutorService executor = Executors.newSingleThreadExecutor();
+        ExecutorService executor =
+                Executors.newSingleThreadExecutor();
 
         Context context = null;
         Future<?> future = null;
@@ -101,7 +152,7 @@ public class PolyglotService {
                 try {
                     context.close(true);
                 } catch (Exception ignored) {
-                    // Context may already have been closed.
+                    // Context may already be closed.
                 }
             }
 

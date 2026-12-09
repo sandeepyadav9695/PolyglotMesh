@@ -6,6 +6,7 @@ const EDITOR_LANGUAGES = {
     javascript: "javascript",
     java: "java",
     c: "c",
+    ruby: "ruby"
 };
 
 export default function CodeEditor({ language, value, onChange }) {

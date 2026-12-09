@@ -1,11 +1,12 @@
 
-
 const languages = [
-    { id: "python", label: "Python", icon: "🐍" },
-    { id: "javascript", label: "JavaScript", icon: "JS" },
-    { id: "java", label: "Java", icon: "☕" },
-    { id: "c", label: "C", icon: "C" },
+    { label: "Python", value: "python", icon: "🐍" },
+    { label: "JavaScript", value: "javascript", icon: "🟨" },
+    { label: "Java", value: "java", icon: "☕" },
+    { label: "C", value: "c", icon: "🔵" },
+    { label: "Ruby", value: "ruby", icon: "💎" }
 ];
+
 export default function LanguageSelector({
                                              language,
                                              onLanguageChange,
@@ -15,12 +16,12 @@ export default function LanguageSelector({
             <div className="language-tabs">
                 {languages.map((item) => (
                     <button
-                        key={item.id}
+                        key={item.value}
                         type="button"
                         className={`language-tab ${
-                            language === item.id ? "active" : ""
+                            language === item.value ? "active" : ""
                         }`}
-                        onClick={() => onLanguageChange(item.id)}
+                        onClick={() => onLanguageChange(item.value)}
                     >
                         <span>{item.icon}</span>
                         {item.label}
@@ -29,8 +30,8 @@ export default function LanguageSelector({
             </div>
 
             <span className="language-label">
-        {language.toUpperCase()}
-      </span>
+                {language.toUpperCase()}
+            </span>
         </div>
     );
 }

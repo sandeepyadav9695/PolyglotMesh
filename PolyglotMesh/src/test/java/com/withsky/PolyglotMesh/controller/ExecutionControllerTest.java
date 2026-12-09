@@ -6,6 +6,7 @@ import com.withsky.PolyglotMesh.dto.ExecutionResponse;
 import com.withsky.PolyglotMesh.service.PolyglotService;
 
 import org.junit.jupiter.api.Test;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.reactive.WebFluxTest;
 import org.springframework.http.MediaType;
@@ -36,7 +37,7 @@ class ExecutionControllerTest {
     }
 
     @Test
-    void executeCode_ShouldReturnSuccessResponse() {
+    void executeCode_ShouldReturnSuccessResponse() throws Exception {
 
         ExecutionRequest request = new ExecutionRequest(
                 "python",
@@ -69,7 +70,7 @@ class ExecutionControllerTest {
     }
 
     @Test
-    void executeCode_ShouldReturnFailureResponse() {
+    void executeCode_ShouldReturnFailureResponse() throws Exception {
 
         ExecutionRequest request = new ExecutionRequest(
                 "python",

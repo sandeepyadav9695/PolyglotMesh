@@ -38,6 +38,17 @@ int main() {
 
     return 0;
 }`,
+
+    ruby: `puts "Hello from PolyglotMesh Ruby!"
+
+a = 10
+b = 20
+
+puts "Addition: #{a + b}"
+
+5.times do |i|
+    puts "Count: #{i + 1}"
+end`
 };
 
 function App() {
@@ -117,7 +128,6 @@ function App() {
                 />
 
                 <main className="main-content">
-
                     <section className="welcome-section">
                         <div>
                             <div className="breadcrumb">
@@ -128,7 +138,7 @@ function App() {
 
                             <p>
                                 Practice, write and execute C, Python,
-                                JavaScript and Java programs in your
+                                JavaScript, Java and Ruby programs in your
                                 polyglot environment.
                             </p>
                         </div>
@@ -140,7 +150,6 @@ function App() {
                     </section>
 
                     <section className="workspace">
-
                         <div className="workspace-header">
                             <div>
                                 <h2>Online Compiler</h2>
@@ -150,7 +159,6 @@ function App() {
                             </div>
 
                             <div className="workspace-actions">
-
                                 <button
                                     type="button"
                                     className="secondary-button"
@@ -168,7 +176,6 @@ function App() {
                                 >
                                     {loading ? "Executing..." : "▶ Run Code"}
                                 </button>
-
                             </div>
                         </div>
 
@@ -179,7 +186,7 @@ function App() {
 
                         <CodeEditor
                             language={language}
-                            value={code[language]}
+                            value={code[language] ?? ""}
                             onChange={handleCodeChange}
                         />
 
@@ -187,17 +194,15 @@ function App() {
                             result={result}
                             loading={loading}
                         />
-
                     </section>
 
                     <section className="feature-grid">
-
                         <article className="feature-card">
                             <span className="feature-icon">⌘</span>
                             <h3>Multi-language</h3>
                             <p>
-                                Write and execute C, Python,
-                                JavaScript and Java code.
+                                Write and execute C, Python, JavaScript,
+                                Java and Ruby code.
                             </p>
                         </article>
 
@@ -206,7 +211,7 @@ function App() {
                             <h3>Fast execution</h3>
                             <p>
                                 Execute programs using GraalVM,
-                                GCC and the Java runtime.
+                                GCC, Java and Ruby runtimes.
                             </p>
                         </article>
 
@@ -218,14 +223,12 @@ function App() {
                                 compiler services and the backend.
                             </p>
                         </article>
-
                     </section>
 
                     <footer className="app-footer">
                         PolyglotMesh © 2026 · Powered by Spring Boot,
-                        GraalVM, GCC and Docker
+                        GraalVM, GCC, Ruby and Docker
                     </footer>
-
                 </main>
             </div>
         </div>

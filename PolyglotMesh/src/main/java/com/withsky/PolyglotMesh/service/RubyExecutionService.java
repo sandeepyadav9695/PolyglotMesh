@@ -1,3 +1,4 @@
+
 package com.withsky.PolyglotMesh.service;
 
 import org.springframework.stereotype.Service;
@@ -14,12 +15,21 @@ public class RubyExecutionService {
     private static final String DOCKER_IMAGE = "ruby:3.3";
     private static final long TIMEOUT_SECONDS = 10;
 
-    public String execute(String code) throws IOException, InterruptedException {
+    public String execute(String code)
+            throws IOException, InterruptedException {
 
         Path tempFile = Files.createTempFile("polyglot-", ".rb");
 
         try {
-            Files.writeString(tempFile, code, StandardCharsets.UTF_8);
+            Files.writeString(
+                    tempFile,
+                    code,
+                    StandardCharsets.UTF_8
+            );
+
+            String mountedPath = tempFile.toAbsolutePath()
+                    .toString()
+                    .replace("\\", "/");
 
             ProcessBuilder builder = new ProcessBuilder(
                     "docker", "run",
@@ -28,7 +38,10 @@ public class RubyExecutionService {
                     "--memory", "128m",
                     "--cpus", "0.5",
                     "--pids-limit", "64",
-                    "-v", tempFile.toAbsolutePath() + ":/app/main.rb:ro",
+                    "--read-only",
+                    "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m",
+                    "--user", "1000:1000",
+                    "-v", mountedPath + ":/app/main.rb:ro",
                     "-w", "/app",
                     DOCKER_IMAGE,
                     "ruby", "/app/main.rb"
@@ -39,18 +52,30 @@ public class RubyExecutionService {
             Process process = builder.start();
 
             boolean completed = process.waitFor(
-                    TIMEOUT_SECONDS, TimeUnit.SECONDS
+                    TIMEOUT_SECONDS,
+                    TimeUnit.SECONDS
             );
 
             if (!completed) {
                 process.destroyForcibly();
-                return "Execution timed out after 10 seconds.";
+                process.waitFor();
+
+                return "Execution timed out after "
+                        + TIMEOUT_SECONDS + " seconds.";
             }
 
-            return new String(
+            String output = new String(
                     process.getInputStream().readAllBytes(),
                     StandardCharsets.UTF_8
             );
+
+            if (process.exitValue() != 0) {
+                return "RUBY EXECUTION ERROR\n" + output;
+            }
+
+            return output.isBlank()
+                    ? "Program executed successfully (no output)."
+                    : output;
 
         } finally {
             Files.deleteIfExists(tempFile);

@@ -26,17 +26,20 @@ class PolyglotServiceTest {
     @Mock
     private CExecutionService cExecutionService;
 
+    @Mock
+    private RubyExecutionService rubyExecutionService;
+
     private PolyglotService createService() {
         return new PolyglotService(
                 sandboxConfig,
                 javaExecutionService,
-                cExecutionService
+                cExecutionService,
+                rubyExecutionService
         );
     }
 
     @Test
-    void shouldExecutePythonSuccessfully() {
-
+    void shouldExecutePythonSuccessfully() throws Exception {
         PolyglotService service = createService();
 
         ExecutionRequest request = new ExecutionRequest(
@@ -46,25 +49,13 @@ class PolyglotServiceTest {
 
         ExecutionResponse response = service.execute(request);
 
-        assertTrue(
-                response.success(),
-                () -> "Python execution failed. Error: "
-                        + response.error()
-                        + " | Output: "
-                        + response.output()
-                        + " | Execution time: "
-                        + response.executionTimeMs()
-        );
-
-        assertTrue(
-                response.output().contains("Hello from secure Python"),
-                "Python output did not contain the expected message"
-        );
+        assertTrue(response.success(),
+                () -> "Python failed: " + response.error());
+        assertTrue(response.output().contains("Hello from secure Python"));
     }
 
     @Test
-    void shouldExecuteJavaScriptSuccessfully() {
-
+    void shouldExecuteJavaScriptSuccessfully() throws Exception {
         PolyglotService service = createService();
 
         ExecutionRequest request = new ExecutionRequest(
@@ -79,8 +70,7 @@ class PolyglotServiceTest {
     }
 
     @Test
-    void shouldExecuteJavaThroughDockerService() {
-
+    void shouldExecuteJavaThroughDockerService() throws Exception {
         PolyglotService service = createService();
 
         ExecutionRequest request = new ExecutionRequest(
@@ -89,16 +79,10 @@ class PolyglotServiceTest {
         );
 
         ExecutionResponse expected = new ExecutionResponse(
-                true,
-                "java",
-                "Hello from Java",
-                null,
-                100,
-                false
+                true, "java", "Hello from Java", null, 100, false
         );
 
-        when(javaExecutionService.execute(request.code()))
-                .thenReturn(expected);
+        when(javaExecutionService.execute(request.code())).thenReturn(expected);
 
         ExecutionResponse response = service.execute(request);
 
@@ -106,12 +90,11 @@ class PolyglotServiceTest {
         assertEquals("Hello from Java", response.output());
 
         verify(javaExecutionService).execute(request.code());
-        verifyNoInteractions(cExecutionService);
+        verifyNoInteractions(cExecutionService, rubyExecutionService);
     }
 
     @Test
-    void shouldExecuteCThroughDockerService() {
-
+    void shouldExecuteCThroughDockerService() throws Exception {
         PolyglotService service = createService();
 
         String code = """
@@ -125,12 +108,7 @@ class PolyglotServiceTest {
         ExecutionRequest request = new ExecutionRequest("c", code);
 
         ExecutionResponse expected = new ExecutionResponse(
-                true,
-                "c",
-                "Hello from C Compiler!",
-                null,
-                100,
-                false
+                true, "c", "Hello from C Compiler!", null, 100, false
         );
 
         when(cExecutionService.execute(code)).thenReturn(expected);
@@ -141,12 +119,31 @@ class PolyglotServiceTest {
         assertEquals("Hello from C Compiler!", response.output());
 
         verify(cExecutionService).execute(code);
-        verifyNoInteractions(javaExecutionService);
+        verifyNoInteractions(javaExecutionService, rubyExecutionService);
     }
 
     @Test
-    void shouldBlockJavaHostAccess() {
+    void shouldExecuteRubyThroughDockerService() throws Exception {
+        PolyglotService service = createService();
 
+        String code = "puts 'Hello from Ruby'";
+        ExecutionRequest request = new ExecutionRequest("ruby", code);
+
+        when(rubyExecutionService.execute(code))
+                .thenReturn("Hello from Ruby\n");
+
+        ExecutionResponse response = service.execute(request);
+
+        assertTrue(response.success());
+        assertEquals("ruby", response.language());
+        assertTrue(response.output().contains("Hello from Ruby"));
+
+        verify(rubyExecutionService).execute(code);
+        verifyNoInteractions(javaExecutionService, cExecutionService);
+    }
+
+    @Test
+    void shouldBlockJavaHostAccess() throws Exception {
         PolyglotService service = createService();
 
         ExecutionRequest request = new ExecutionRequest(
@@ -161,8 +158,7 @@ class PolyglotServiceTest {
     }
 
     @Test
-    void shouldNotShareJavaScriptState() {
-
+    void shouldNotShareJavaScriptState() throws Exception {
         PolyglotService service = createService();
 
         ExecutionRequest first = new ExecutionRequest(
@@ -180,14 +176,12 @@ class PolyglotServiceTest {
 
         assertTrue(firstResponse.success());
         assertTrue(secondResponse.success());
-
         assertTrue(secondResponse.output().contains("undefined"));
     }
 
     @Test
     @Timeout(15)
-    void shouldStopInfiniteJavaScriptLoop() {
-
+    void shouldStopInfiniteJavaScriptLoop() throws Exception {
         PolyglotService service = createService();
 
         ExecutionRequest request = new ExecutionRequest(
