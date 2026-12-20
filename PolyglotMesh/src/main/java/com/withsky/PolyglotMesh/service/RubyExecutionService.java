@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit;
 public class RubyExecutionService {
 
     private static final String DOCKER_IMAGE = "ruby:3.3";
-    private static final long TIMEOUT_SECONDS = 10;
+    private static final long TIMEOUT_SECONDS = 30;
 
     public String execute(String code)
             throws IOException, InterruptedException {
